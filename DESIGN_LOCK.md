@@ -1,7 +1,7 @@
 # usnproc v0.0.1 — Design Lock
 
-**Document version:** 1.0
-**Date:** 2026-11-24
+**Document version:** 1.5
+**Date:** 2026-11-29 (v1.1 2026-11-24, v1.2–v1.3 2026-11-25, v1.4–v1.5 2026-11-29; see Change log)
 **Status:** Design locked — ready for implementation
 **Target:** usnproc v0.0.1
 **Maintainer:** YASDC, Inc.
@@ -42,9 +42,14 @@ identifier.
 - VSN and image hash captured separately in the manifest for full provenance
 
 **Filename pattern:**
-- With `--case`: `{MachineGuid}_{CaseID}.evtx`
-- Without `--case`: `{MachineGuid}.evtx`
-- Manifest mirrors: `{MachineGuid}[_{CaseID}].manifest.json`
+- With `--case`: `{MachineGuid}_{CaseID}_{ProcessedUtc}.evtx`
+- Without `--case`: `{MachineGuid}_{ProcessedUtc}.evtx`
+- Manifest mirrors: `{MachineGuid}[_{CaseID}]_{ProcessedUtc}.manifest.json`
+- `{ProcessedUtc}` = the run's processing time in compact UTC form,
+  `YYYYMMDDTHHMMSSZ` (e.g. `20261124T192400Z`). It is the same value as the
+  manifest's `processing_timestamp_utc`, and both files get the same one.
+- **Never overwrite.** Each run makes new files. If a target file already
+  exists (two runs in the same second), abort with exit 8.
 
 ### Q2 — Command-line surface
 
@@ -56,6 +61,7 @@ usnproc.py <drive-letter> [--case <case-id>]
                           [--image-hash <sha256>]
                           [--skip-image-hash]
                           [--no-image-path]
+                          [--no-csv] [--no-jsonl]
                           [--continue-on-error]
                           [--verbose | --quiet]
                           [--help] [--version]
@@ -79,7 +85,9 @@ usnproc.py <drive-letter> [--case <case-id>]
 **Explicitly NOT included:**
 - No `--dry-run` (if validation succeeds, just do the work)
 - No MachineGuid override (identity comes from the image, period)
-- No `--no-manifest` (manifest is a first-class output)
+- No `--no-manifest` (manifest is a first-class output). `--no-csv` /
+  `--no-jsonl` (v1.4, Q13) skip only the extra copies of the events; the
+  `.evtx` and the manifest are always written.
 
 ### Q3 — Platform
 
@@ -114,9 +122,30 @@ usnproc handles all four possible journal states with distinct exit codes:
 | State | Behavior | Manifest flag |
 |---|---|---|
 | **1 — Normal** (journal + records) | Process normally | `complete` |
-| **2 — Disabled** (file exists, disabled) | Read what records are present, no recovery attempts | `partial` |
-| **3 — Empty** (file exists, no records) | Produce header-only `.evtx` + manifest | `empty` |
-| **4 — Missing** (no journal file) | Manifest only, no `.evtx` | `aborted` |
+| **2 — Disabled** (file exists, disabled) | Read what records are present, no recovery attempts. If none: one status record (see below) | `partial` |
+| **3 — Empty** (file exists, no records) | `.evtx` with one status record + manifest | `empty` |
+| **4 — Missing** (no journal file) | `.evtx` with one status record + manifest | `aborted` |
+
+**Status record (v1.2).** Whenever no USN records can be extracted (empty,
+disabled, missing, or corrupt/unreadable, exit 4), the `.evtx` holds exactly
+ONE record that says so, instead of being header-only or absent:
+
+- EventID **919** (usnmon "no active USN journal") for empty, disabled and
+  missing. EventID **916** (usnmon "drive/journal failure") for corrupt or
+  unreadable. Level 3 (warning). This matches usnmon's operational events
+  and its EvtxECmd maps (PayloadData1 = `Data[1]`).
+- One `Data` string: `USN Journal logging not enabled, missing or corrupt.`
+  followed by the state, the reason, the volume (source drive letter, Q12),
+  VolumeSerial, Hostname and MachineGuid.
+- TimeCreated: see Q11. Never the processing time.
+
+**Truncation record (v1.3).** If reading stops partway (a journal read
+fails, or the analyst stops at a parse-failure prompt) after some events
+were written, those events are kept and ONE EventID **916** record is
+appended at the end: `USN Journal read failed before the end of the
+journal.` followed by the reason, the number of records written, the last
+USN written, and the volume identity. TimeCreated = the last written
+record's own USN Timestamp, so it sorts right after that event.
 
 ### Exit code scheme
 
@@ -150,9 +179,20 @@ loop. Code-phase concern, no design decision needed beyond this note.
 
 ### Q7 — Forensic mount tool
 
-**FTK Imager "File System / Read Only" mode** is the standardized mount tool.
+**Arsenal Image Mounter, read-only mode, is the standardized mount tool
+(v1.5, field-tested 2026-11-29).** FTK Imager's mount is **NOT compatible**.
 
-- Primary candidate — widely used and simple
+- Field test (real NTFS evidence image, Windows analysis VM):
+  - FTK Imager "File System / Read Only" presents the NTFS image to Windows
+    as a REMOVABLE **FAT32** volume (FTK's own file layer). No NTFS, no USN
+    journal: verify check 2 fails.
+  - FTK Imager "Block Device / Read Only" failed with "add drive failed",
+    even when run as Administrator, and fell back to File System mode.
+  - Arsenal Image Mounter (read-only): FIXED, NTFS, both USN IOCTLs work,
+    all required verify checks pass.
+- Originally FTK Imager "File System / Read Only" was chosen here (v1.0);
+  the field test overturned that.
+- Other mounters (OSFMount, imdisk) are untested: run the verify script.
 - Verification required before code phase: FTK Imager's mount driver must pass
   through `FSCTL_QUERY_USN_JOURNAL` and `FSCTL_READ_USN_JOURNAL` IOCTLs
 - Verification script delivered: `usnproc_verify.py`
@@ -242,9 +282,18 @@ JSON sidecar — one file per usnproc run. Documents provenance of the derived
   },
 
   "output": {
-    "evtx_filename": "a1b2c3d4-..._2026-0712-Ev003.evtx",
+    "evtx_filename": "a1b2c3d4-..._2026-0712-Ev003_20261124T192400Z.evtx",
     "evtx_hash_sha256": "...",
-    "evtx_size_bytes": 785432109
+    "evtx_size_bytes": 785432109,
+    "evtx_record_count": 423891,
+    "csv_filename": "a1b2c3d4-..._2026-0712-Ev003_20261124T192400Z.csv",
+    "csv_hash_sha256": "...",
+    "csv_size_bytes": 912345678,
+    "csv_record_count": 423891,
+    "jsonl_filename": "a1b2c3d4-..._2026-0712-Ev003_20261124T192400Z.jsonl",
+    "jsonl_hash_sha256": "...",
+    "jsonl_size_bytes": 998765432,
+    "jsonl_record_count": 423891
   },
 
   "errors_and_warnings": [
@@ -282,6 +331,84 @@ JSON sidecar — one file per usnproc run. Documents provenance of the derived
   represent the source system
 - Manifest carries the "how it was processed" story
 - Maximum portability of the `.evtx`
+
+### Q11 — Event timestamps: journal data only
+
+**Every event record is populated ONLY from the USN journal record and the
+source image.** No processing, capture or "current" time appears anywhere in
+any event.
+
+- `TimeCreated` (event record header) = the USN record's own `Timestamp`
+- `UtcTime` (EventData field) = the same USN record `Timestamp`, in usnmon's
+  `YYYY-MM-DD HH:MM:SS.mmmZ` format
+- `Qpc` / `HiResUtc` = `""` (see Implementation notes)
+- The processing time appears ONLY in reporting outputs: the file names
+  (Q1) and the manifest (`processing_timestamp_utc`, error/warning entries)
+- Why: a processing time inside an event would put every event in a
+  timeline at the same moment, on the wrong day
+- No `ProcessedUtc` or similar field is added to the event schema
+- Note for analysts: the USN `Timestamp` is when NTFS logged the change in
+  the journal. It is not the file's `$STANDARD_INFORMATION` times.
+
+**Status record time (v1.2).** When no USN record exists (Q5 status record),
+TimeCreated = the source system's last shutdown time, read from the image's
+SYSTEM hive (`ControlSet00X\Control\Windows\ShutdownTime`, a FILETIME).
+If the image has no ShutdownTime, TimeCreated = 1601-01-01 (FILETIME zero).
+Both choices are stated in the record text. The truncation record (Q5)
+uses the last written USN record's Timestamp.
+
+This is why usnproc uses a native EVTX writer instead of `ReportEvent`:
+`ReportEvent` would stamp `TimeCreated` with the processing time and
+`Computer` with the analysis VM's name.
+
+### Q13 — CSV and JSON Lines outputs (v1.4)
+
+**Every run also writes the events as a flat `.csv` and a `.jsonl` (JSON
+Lines) file, by default.** The `.evtx` stays the primary, usnmon-compatible
+output; the copies make the same data easy to use elsewhere.
+
+- `.csv`: for analysts. Opens directly in Timeline Explorer, Excel, a SIEM
+  or a spreadsheet, without running EvtxECmd first. UTF-8, header row.
+- `.jsonl`: for AI and scripts. One JSON object per line, so large journals
+  can be streamed, split, or searched with `grep`/`jq`. Each line names
+  its fields.
+- **Same records, same order, same values** as the `.evtx`, including the
+  919/916 status and truncation records (Q5). Q11 applies to all three:
+  only USN journal and source-image data, never the processing time.
+- Columns / keys, in order: `EventID`, `EventRecordID`, `TimeCreated`,
+  `Level`, `Provider`, `Channel`, `Computer`, then every usnmon field
+  (`TargetFilename` ... `Qpc`, the `usn_common.EVENT_FIELD_NAMES` order),
+  then `Message` (the text of a 919/916 record; empty for file events).
+  `TimeCreated` is ISO 8601 UTC with 100 ns precision
+  (`YYYY-MM-DDTHH:MM:SS.fffffffZ`), the same instant as in the `.evtx`.
+- File names: the same stem as the `.evtx`:
+  `{MachineGuid}[_{CaseID}]_{ProcessedUtc}.csv` / `.jsonl`. Never
+  overwritten (exit 8 if a target exists).
+- `--no-csv` / `--no-jsonl` skip either copy; the manifest notes the skip.
+- The manifest records each file's name, SHA-256, size and record count
+  (Q9 `output` section).
+- An EvtxECmd CSV made from the `.evtx` will not match the native `.csv`
+  column for column: EvtxECmd lays out columns from the maps, while the
+  native CSV has every field in its own column.
+
+### Q12 — Drive letter in event paths (v1.2)
+
+**Paths use the drive letter the SOURCE system used for this volume**, not
+the analysis VM's mount letter. Mount letters change from machine to machine;
+the source letter matches what live usnmon would have recorded on that system
+and what other artifacts from the image show.
+
+- Source letter = the drive in `SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRoot`
+  (e.g. `C:\Windows` → `C:\`). usnproc needs the SOFTWARE hive on the
+  volume, so the volume is always that system's Windows volume.
+- If SystemRoot is missing (v1.3): the volume's own **VolumeSerial** takes
+  the place of the letter, e.g. `D66FD839:\Users\...`, plus a manifest
+  warning (`SOURCE_DRIVE_LETTER_UNKNOWN`). The VolumeSerial comes from the
+  image's boot sector, so it is the same on every analysis machine. The
+  mount letter is never used in events.
+- The manifest records both: `volume.drive_letter_at_processing` (mount
+  letter) and `volume.drive_letter_on_source_system`, with its basis.
+- The volume is also identified in every event by `VolumeSerial`.
 
 ## Implementation notes
 
@@ -328,8 +455,10 @@ EvtxECmd map compatibility. Record offline origin in the manifest instead.
 ### Pre-code verification required
 
 - **FTK Imager IOCTL pass-through:** run `usnproc_verify.py` against a test
-  image mounted with FTK Imager File System / Read Only mode. Confirm all 7
-  checks pass before proceeding with implementation.
+  image mounted read-only (done 2026-11-29: FTK Imager failed, Arsenal
+  Image Mounter passed; see Q7). Confirm the
+  required checks (1–9) pass. Since v1.3 the script runs 13 checks, and
+  checks 10–13 only warn.
 - **python-registry library API:** confirm current API hasn't drifted since
   initial research.
 
@@ -346,9 +475,11 @@ EvtxECmd map compatibility. Record offline origin in the manifest instead.
 
 ## Ready-to-use artifacts
 
-- **usnproc_verify.py** — mount compatibility check (7 tests, delivered
-  previously)
-- **test_usnproc_verify.py** — 41-test mock suite covering all branch logic
+- **usnproc_verify.py** — mount compatibility check (originally 7 checks;
+  13 since v1.3: elevation, SYSTEM hive, SAM SID, SystemRoot, ShutdownTime
+  and `$UsnJrnl` visibility added)
+- **test_usnproc_verify.py** — mock suite covering all branch logic (41
+  tests originally, 56 since v1.3)
 - This document — complete design lock
 
 ## Workflow
@@ -356,12 +487,13 @@ EvtxECmd map compatibility. Record offline origin in the manifest instead.
 Once implementation is complete, the analyst workflow will be:
 
 1. Acquire forensic image using existing tools (FTK Imager, Guymager, etc.)
-2. Mount image read-only in forensic analysis VM (FTK Imager File System mode)
+2. Mount image read-only in forensic analysis VM (Arsenal Image Mounter,
+   read-only; NOT FTK Imager — see Q7)
 3. One-time: run `usnproc_verify.py F` to confirm mount compatibility
 4. Run `usnproc.py F --case 2026-0712-Ev003`
 5. usnproc extracts source machine identity, walks the USN journal, produces:
-   - `{MachineGuid}_{CaseID}.evtx` — ready for EvtxECmd / Timeline Explorer
-   - `{MachineGuid}_{CaseID}.manifest.json` — chain of custody
+   - `{MachineGuid}_{CaseID}_{ProcessedUtc}.evtx` — ready for EvtxECmd / Timeline Explorer
+   - `{MachineGuid}_{CaseID}_{ProcessedUtc}.manifest.json` — chain of custody
 6. Analyst runs their existing analyzer tools against the `.evtx`
 
 ## Design freeze
@@ -373,3 +505,30 @@ re-litigation without a specific technical reason to revisit.
 ---
 
 **End of DESIGN_LOCK v1.0**
+
+## Change log
+
+- **v1.5 (2026-11-29):** Q7: field test showed FTK Imager's mount is not
+  compatible (File System mode = FAT32, Block Device mode failed to mount).
+  Arsenal Image Mounter (read-only) is the standard mounter.
+- **v1.4 (2026-11-29):** Added Q13: each run also writes `.csv` and
+  `.jsonl` copies of the events by default (same records as the `.evtx`),
+  with `--no-csv` / `--no-jsonl` to skip them. Q2 options and the Q9
+  manifest `output` section updated.
+- **v1.3 (2026-11-25):** Q5: a read that stops partway appends one 916
+  truncation record, timed at the last written USN record. Q12: when the
+  source letter is unknown, paths use the VolumeSerial (`D66FD839:\`)
+  instead of `?:\`. usnproc_verify.py gained checks 8–13 for the data
+  usnproc now relies on.
+- **v1.2 (2026-11-25):** Q5: empty, disabled, missing and corrupt journals
+  each produce an `.evtx` holding one status record (EventID 919 / 916),
+  instead of header-only or no `.evtx`. Q11: the status record's TimeCreated
+  = the image's last ShutdownTime (1601-01-01 if absent). Added Q12: event
+  paths use the source system's drive letter (from SystemRoot), `?:` if
+  unknown, never the analysis mount letter.
+- **v1.1 (2026-11-24):** Q1 file names now include the processing time
+  (`_{ProcessedUtc}`, compact UTC `YYYYMMDDTHHMMSSZ`) so repeat runs never
+  overwrite. Added Q11: event records contain only USN journal and
+  source-image data; processing time appears only in file names and the
+  manifest. The native EVTX writer is required to meet Q10/Q11.
+- **v1.0 (2026-11-24):** Initial design lock.
