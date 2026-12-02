@@ -247,4 +247,5 @@ The tests use simulated volumes and hives, so they run on any OS.
 ## License
 
 PolyForm Noncommercial 1.0.0, YASDC, Inc. Free for non-commercial use. See
-[LICENSE](LICENSE).
+[LICENSE](LICENSE). Commercial use requires a paid license: see
+[COMMERCIAL.md](COMMERCIAL.md).
