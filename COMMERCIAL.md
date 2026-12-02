@@ -1,51 +1,47 @@
 # Commercial Licensing
 
-This software is **source-available**, not open source. It is free for limited
-research, educational, and verification use under the
+This software is **source-available**, not open source. It is free for
+noncommercial use under the
 [PolyForm Noncommercial License 1.0.0](LICENSE).
 
-**Operational and commercial use requires a paid commercial license** from
-YASDC, Inc.
+**Commercial use requires a paid commercial license** from YASDC, Inc.
 
-## What requires a paid commercial license
-
-A commercial license is required for any **operational** or **commercial** use,
-including but not limited to:
-
-- Use by a for-profit company or in support of a business activity
-- **Operational security monitoring, digital forensics, or incident response**
-  performed to conduct, protect, defend, or investigate an organization's own
-  systems, networks, data, or operations -- **including the user's own
-  institution**, and **regardless of nonprofit, educational, governmental, or
-  charitable status**
-- Any use on an **Operational System** (any system used for live or normal
-  operations)
-- Any use that **stores, processes, or analyzes Live Data** (real/production data)
-- Any use to conduct, fulfill, or complete **Institutional Operations**
-- **Evaluation or testing** with any anticipated commercial application
-- Use by a contractor or consultant on behalf of a commercial client
-- Bundling, embedding, or redistributing as part of a commercial product or service
-
-If you are unsure whether your use is operational or commercial, assume it is and
-contact us.
+This page is a plain-language summary. The [LICENSE](LICENSE) is the
+controlling document: if this page and the LICENSE differ, the LICENSE governs.
 
 ## What is free (under the PolyForm Noncommercial license)
 
-Free use is limited to the following, and **only on systems deployed specifically
-for these purposes** (Test or Research Systems) -- never on operational/live
-systems, and never processing live data:
+- **Any noncommercial purpose.**
+- **Personal use** for research, experiment, and testing for the benefit of
+  public knowledge, personal study, private entertainment, hobby projects,
+  amateur pursuits, or religious observance, without any anticipated
+  commercial application.
+- **Use by noncommercial organizations:** any charitable organization,
+  educational institution, public research organization, public safety or
+  health organization, environmental protection organization, or government
+  institution, regardless of the source of funding or obligations resulting
+  from the funding.
 
-- Personal research, study, experimentation, and hobby use (no commercial intent)
-- Academic or scientific **research**
-- **Classroom Instruction** (live in-person, synchronous virtual, or asynchronous
-  virtual courses)
-- **Software Verification** (evaluating how the software itself behaves)
+These uses are free on any system, including operational systems and real
+case data. You may also make changes and share copies for these purposes, as
+long as the license terms and the `Required Notice:` line travel with them.
 
-A SOC's own research or testing qualifies **only** when conducted on dedicated
-Test or Research Systems -- set up for a specific objective and/or deadline and
-torn down on completion -- and never on or monitoring live/operational systems.
+## What requires a paid commercial license
 
-See the [LICENSE](LICENSE) for the controlling definitions and conditions.
+A commercial license is required for any use with a **commercial purpose**,
+including but not limited to:
+
+- Use by a for-profit company or in support of a business activity, including
+  internal business use
+- Security monitoring, digital forensics, or incident response performed by a
+  for-profit company, whether on its own systems or for its clients
+- Use by a for-profit contractor or consultant in paid work for a client
+- **Evaluation or testing** by a business, or with any anticipated commercial
+  application
+- Bundling, embedding, or redistributing as part of a commercial product or
+  service
+
+If you are unsure whether your use is commercial, contact us.
 
 ## Commercial tiers (summary)
 **COMING SOON **
