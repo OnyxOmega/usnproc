@@ -2,7 +2,7 @@
 
 This software is **source-available**, not open source. It is free for limited
 research, educational, and verification use under the
-[YASDC Source-Available Research & Education License 1.0.0](LICENSE).
+[PolyForm Noncommercial License 1.0.0](LICENSE).
 
 **Operational and commercial use requires a paid commercial license** from
 YASDC, Inc.
@@ -29,7 +29,7 @@ including but not limited to:
 If you are unsure whether your use is operational or commercial, assume it is and
 contact us.
 
-## What is free (under the source-available license)
+## What is free (under the PolyForm Noncommercial license)
 
 Free use is limited to the following, and **only on systems deployed specifically
 for these purposes** (Test or Research Systems) -- never on operational/live
@@ -63,8 +63,8 @@ builds, and deployment/integration tooling.
 ## Contact
 
 **YASDC, Inc.**
-Email: `licensing@<your-domain>`
-Subject: `USN Journal Monitor — Commercial License`
+Email: `licensing (at) yasdc (dot) com`
+Subject: `usnproc commercial license requests`
 
 Please include: organization name, approximate node/endpoint count, intended use,
 and whether you need central collection (WEF/WEC) or SIEM integration.
