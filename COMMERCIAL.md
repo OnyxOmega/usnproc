@@ -43,18 +43,22 @@ including but not limited to:
 
 If you are unsure whether your use is commercial, contact us.
 
-## Commercial tiers (summary)
-**COMING SOON **
-| Tier | Scope |
-|------|-------|
-| **Commercial Free** | Up to 10 nodes, registration required, no support SLA |
-| **Per-Seat** | Per-node annual license above 10 nodes |
-| **Enterprise** | Central collector, deployment tooling, support SLA, volume/site pricing |
-| **IR Surge** | Time-boxed unlock (all nodes + full retention) for a defined incident window |
+## Commercial licensing (summary)
+
+**COMING SOON**
+
+Commercial licenses for usnproc are **per user**, not per machine:
+
+- **One license = one investigator using usnproc at a time.** A team of four
+  investigators who work commercial cases at the same time needs four
+  licenses.
+- **No per-node, per-image or per-case charge.** A licensed user may process
+  any number of forensic images, and live systems once live collection is
+  available.
 
 Get pricing and current terms by contacting us. Commercial licenses include
-rights not granted by the noncommercial license and may include support, signed
-builds, and deployment/integration tooling.
+rights not granted by the noncommercial license and may include support and
+signed builds.
 
 ## Contact
 
@@ -62,7 +66,7 @@ builds, and deployment/integration tooling.
 Email: `licensing (at) yasdc (dot) com`
 Subject: `usnproc commercial license requests`
 
-Please include: organization name, approximate node/endpoint count, intended use,
-and whether you need central collection (WEF/WEC) or SIEM integration.
+Please include: organization name, number of investigators who will use
+usnproc, and intended use.
 
 ---
