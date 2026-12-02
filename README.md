@@ -44,6 +44,14 @@ Mounter. The design is locked in [DESIGN_LOCK.md](DESIGN_LOCK.md) (v1.5)
 and the build follows [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 Please report problems through GitHub issues.
 
+## What can the USN journal answer?
+
+The journal alone answers 25 of 37 common investigation questions (staging,
+what was taken, wipes, timestomping, log clearing, dropped tools) and cannot
+answer 12 (logons, network, malware names, anything before its oldest
+record). See [docs/DFIR_QUESTIONS.md](docs/DFIR_QUESTIONS.md) for the full
+Y/N checklist with time estimates.
+
 ## Requirements
 
 - Windows 10/11 or Windows Server 2016+ analysis machine (or VM)
